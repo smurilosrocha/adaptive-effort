@@ -1,0 +1,5 @@
+{
+  "name": "adaptive-effort",
+  "owner": { "name": "Murilo Rocha" },
+  "plugins": [{ "name": "adaptive-effort", "source": "./" }]
+}

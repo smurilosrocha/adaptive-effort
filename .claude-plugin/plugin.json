@@ -1,0 +1,104 @@
+{
+  "name": "adaptive-effort",
+  "version": "0.1.0",
+  "description": "Picks each turn's reasoning effort with a JEV classifier, shows the choice in the chat, and measures the tokens it saves against a holdout.",
+  "userConfig": {
+    "apiKey": {
+      "type": "string",
+      "title": "JEV API key",
+      "description": "Your TypeSafe (JEV) API key. Asked when the mod is installed and stored with your Claude Code credentials, not in the settings file. Left empty, the TYPESAFE_API_KEY environment variable is used.",
+      "sensitive": true,
+      "default": ""
+    },
+    "enabled": {
+      "type": "boolean",
+      "title": "Classify prompts",
+      "description": "Off keeps the session's own effort and sends nothing to JEV.",
+      "default": true
+    },
+    "feedback": {
+      "type": "string",
+      "title": "Feedback",
+      "description": "line: one line under each answer plus the status line; status: the status line only; off: nothing shown.",
+      "default": "line",
+      "options": [
+        "line",
+        "status",
+        "off"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "title": "Confidence to raise effort",
+      "description": "Minimum JEV confidence (0-1) to raise the effort above the session's own. Lowering it never needs confidence.",
+      "default": 0.55
+    },
+    "minEffort": {
+      "type": "string",
+      "title": "Lowest effort",
+      "description": "The classifier never goes below this level.",
+      "default": "low",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "maxEffort": {
+      "type": "string",
+      "title": "Highest effort",
+      "description": "The classifier never goes above this level.",
+      "default": "max",
+      "options": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "holdoutPercent": {
+      "type": "number",
+      "title": "Holdout (%)",
+      "description": "Share of turns that keep the session's own effort whatever JEV says. They are the measured baseline the savings estimate is computed from; 0 turns the estimate off.",
+      "default": 15
+    },
+    "minSamples": {
+      "type": "number",
+      "title": "Samples before estimating",
+      "description": "Baseline turns needed per task class before a savings figure is shown.",
+      "default": 3
+    },
+    "timeoutMs": {
+      "type": "number",
+      "title": "JEV timeout (ms)",
+      "description": "How long a turn waits for the classifier before it goes on at the session's own effort.",
+      "default": 6000
+    },
+    "baseUrl": {
+      "type": "string",
+      "title": "JEV base URL",
+      "description": "TypeSafe System One endpoint.",
+      "default": "https://api.typesafe.ai"
+    },
+    "jevModel": {
+      "type": "string",
+      "title": "JEV model",
+      "description": "Model name sent to JEV.",
+      "default": "jev-latest"
+    },
+    "dshCredentialFallback": {
+      "type": "boolean",
+      "title": "Read the key from DSH",
+      "description": "When TYPESAFE_API_KEY is not set, read the jev/api-key record from ~/.dsh/.credentials.yaml.",
+      "default": true
+    }
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Murilo Rocha"
+  },
+  "repository": "https://github.com/smurilosrocha/adaptive-effort"
+}
