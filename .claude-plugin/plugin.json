@@ -1,6 +1,6 @@
 {
   "name": "adaptive-effort",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Picks each turn's reasoning effort with a JEV classifier, shows the choice in the chat, and measures the tokens it saves against a holdout.",
   "userConfig": {
     "apiKey": {
@@ -94,6 +94,18 @@
       "title": "Read the key from DSH",
       "description": "When TYPESAFE_API_KEY is not set, read the jev/api-key record from ~/.dsh/.credentials.yaml.",
       "default": true
+    },
+    "contextMessages": {
+      "type": "number",
+      "title": "Context messages",
+      "description": "How many earlier messages of the conversation go to JEV with the prompt, so a short follow-up is judged by the task it continues. 0 sends the prompt alone.",
+      "default": 6
+    },
+    "excludeFolders": {
+      "type": "string",
+      "title": "Excluded folders",
+      "description": "Folders, separated by semicolons, where nothing is sent to JEV and the session's effort is kept. A session started in one of them or below it is left alone.",
+      "default": ""
     }
   },
   "license": "MIT",

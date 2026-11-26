@@ -9,9 +9,11 @@ import {
   estimateTurn,
   feedbackLine,
   hashOf,
+  isExcluded,
   isLevel,
   parseVerdict,
   readDshKey,
+  recentLines,
 } from './policy'
 import type { Decision, Level, Rejected, Stats, Verdict } from './policy'
 
@@ -33,6 +35,8 @@ type Settings = {
   jevModel: string
   dshFallback: boolean
   apiKey: string
+  contextMessages: number
+  excludeFolders: string
 }
 
 /** What the mod keeps across sessions. */
@@ -60,6 +64,7 @@ type Ctx = {
   apiKey?: string
   jevCalls: number
   jevFailures: number
+  isExcluded: boolean
 }
 
 function settingsOf(options: PluginOptions): Settings {
@@ -83,6 +88,8 @@ function settingsOf(options: PluginOptions): Settings {
     jevModel: String(options['jevModel'] ?? 'jev-latest'),
     dshFallback: options['dshCredentialFallback'] !== false,
     apiKey: String(options['apiKey'] ?? '').trim(),
+    contextMessages: Math.floor(number(options['contextMessages'], 6, 0, 20)),
+    excludeFolders: String(options['excludeFolders'] ?? ''),
   }
 }
 
@@ -112,11 +119,23 @@ async function readKey($: EngineInterface, ctx: Ctx): Promise<string | undefined
   }
 }
 
+/** The conversation so far, as short lines; empty when it cannot be read. */
+async function recentOf($: EngineInterface, ctx: Ctx, task: string): Promise<string[]> {
+  if (ctx.settings.contextMessages <= 0) return []
+  try {
+    const messages = await $.session.messages()
+    return recentLines(messages, task, ctx.settings.contextMessages)
+  } catch {
+    return []
+  }
+}
+
 /** Ask JEV which effort the task needs. Never rejects. */
 async function classify($: EngineInterface, ctx: Ctx, text: string): Promise<Verdict | Rejected> {
   try {
     const task = text.slice(0, TASK_LIMIT)
-    const hash = hashOf(task)
+    const recent = await recentOf($, ctx, task)
+    const hash = hashOf([...recent, task].join('\n'))
     const now = await $.clock.now()
     const cached = ctx.verdicts.get(hash)
     if (cached !== undefined && now - cached.at <= CACHE_TTL_MS) return cached.verdict
@@ -132,7 +151,7 @@ async function classify($: EngineInterface, ctx: Ctx, text: string): Promise<Ver
       },
       body: JSON.stringify({
         model: ctx.settings.jevModel,
-        state: { task, recent: [] },
+        state: { task, recent },
         questions: { effort: effortQuestion(ctx.settings.min, ctx.settings.max) },
       }),
     })
@@ -213,9 +232,11 @@ function withCounters(ctx: Ctx, data: Data): Data {
 export const register: Register = (on, options) => {
   const settings = settingsOf(options)
   const turns = new Map<string, Turn>()
-  const ctx: Ctx = { settings, verdicts: new Map(), jevCalls: 0, jevFailures: 0 }
+  const ctx: Ctx = { settings, verdicts: new Map(), jevCalls: 0, jevFailures: 0, isExcluded: false }
 
   on('session.start', async ($, e, next) => {
+    ctx.isExcluded = isExcluded(e.cwd, settings.excludeFolders)
+    if (ctx.isExcluded && settings.feedback !== 'off') $.ui.status('JEV effort: off in this folder')
     await $.command.register({
       name: 'adaptive-effort',
       description: 'Show the measured token use per effort level and the estimated savings',
@@ -224,7 +245,7 @@ export const register: Register = (on, options) => {
   })
 
   on('turn.start', ($, e, next) => {
-    if (settings.enabled && e.agentId === undefined && e.text.trim() !== '') {
+    if (settings.enabled && !ctx.isExcluded && e.agentId === undefined && e.text.trim() !== '') {
       turns.set(e.turnId, { pending: classify($, ctx, e.text), isSettled: false })
     }
     return next(e)

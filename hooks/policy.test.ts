@@ -9,8 +9,10 @@ import {
   estimateTotal,
   estimateTurn,
   feedbackLine,
+  isExcluded,
   parseVerdict,
   readDshKey,
+  recentLines,
 } from './policy'
 import type { Stats, Verdict } from './policy'
 
@@ -126,4 +128,33 @@ test('the DSH key is read whole however the serializer broke its line', () => {
   expect(readDshKey(record(`a${B}"b${B}${B}c`))).toBe(`a"b${B}c`)
   expect(readDshKey('records:\n  other/record:\n    key: "no"\n')).toBeUndefined()
   expect(readDshKey(record(''))).toBeUndefined()
+})
+
+test('earlier messages go along as context, without the prompt itself', () => {
+  const messages = [
+    { role: 'user', text: 'refactor the parser across three modules' },
+    { role: 'assistant', text: 'Plan: split the tokenizer first.' },
+    { role: 'assistant', text: '   ' },
+    { role: 'user', text: 'go on' },
+  ]
+  expect(recentLines(messages, 'go on', 6)).toEqual([
+    'user: refactor the parser across three modules',
+    'assistant: Plan: split the tokenizer first.',
+  ])
+  expect(recentLines(messages, 'go on', 1)).toEqual(['assistant: Plan: split the tokenizer first.'])
+  expect(recentLines(messages, 'another prompt', 1)).toEqual(['user: go on'])
+  expect(recentLines([], 'go on', 6)).toEqual([])
+  expect(recentLines([{ role: 'user', text: 'x'.repeat(900) }], 'go on', 6)[0]?.length).toBe(406)
+})
+
+test('an excluded folder covers itself and what is under it, not its neighbours', () => {
+  const B = String.fromCharCode(92)
+  const list = `C:${B}Work${B}client; /home/me/private/`
+  expect(isExcluded(`c:${B}work${B}client`, list)).toBe(true)
+  expect(isExcluded('C:/Work/client/repo/src', list)).toBe(true)
+  expect(isExcluded('C:/Work/client-two', list)).toBe(false)
+  expect(isExcluded('/home/me/private', list)).toBe(true)
+  expect(isExcluded('/home/me', list)).toBe(false)
+  expect(isExcluded('C:/Work/client', '')).toBe(false)
+  expect(isExcluded('', list)).toBe(false)
 })

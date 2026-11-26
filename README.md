@@ -6,7 +6,9 @@ and measures the tokens the choice saves.
 
 ## What it does
 
-1. When a turn starts, the prompt's first 4,000 characters go to JEV with one
+1. When a turn starts, the prompt's first 4,000 characters and the last few
+   messages of the conversation (`contextMessages`, default 6, 400 characters
+   each) go to JEV with one
    choice question: which effort does this task need (`low`, `medium`, `high`,
    `xhigh`, `max`)?
 2. Every model request of that turn is sent at the chosen effort. Lowering the
@@ -83,13 +85,14 @@ verdict.
 ## Privacy
 
 The first 4,000 characters of every prompt typed in a session where the mod is
-loaded are sent to the JEV endpoint (`baseUrl`, default
-`https://api.typesafe.ai`). Do not load the mod in sessions whose prompts must
-not leave the machine.
+loaded, and up to 2,400 characters of the conversation before it, are sent to the JEV endpoint (`baseUrl`, default
+`https://api.typesafe.ai`). List the folders whose sessions must send nothing in `excludeFolders`
+(separated by semicolons): a session started in one of them, or below it, keeps
+its own effort and makes no request.
 
 ## Options
 
-`apiKey`, `enabled`, `feedback` (`line`, `status`, `off`), `confidence`, `minEffort`,
+`apiKey`, `enabled`, `excludeFolders`, `contextMessages`, `feedback` (`line`, `status`, `off`), `confidence`, `minEffort`,
 `maxEffort`, `holdoutPercent`, `minSamples`, `timeoutMs`, `baseUrl`,
 `jevModel`, `dshCredentialFallback`. See `.claude-plugin/plugin.json`.
 

@@ -130,3 +130,25 @@ test('/adaptive-effort reports the measured turns', { options: { holdoutPercent:
   expect(text).toContain('JEV low → ran low: 1 turns, avg 400 out / 10.0k in')
   expect(text).toContain('JEV calls: 1 (0 failed) · holdout 0%')
 })
+
+test('the conversation goes to JEV with the prompt, and an excluded folder sends nothing', { options: { holdoutPercent: 0, excludeFolders: '/secret' } }, async ($, on) => {
+  const seen = world(on, jev('high', 0.9))
+  on('session.messages', () => ({
+    value: [
+      { role: 'user', text: 'refactor the parser', toolUses: [] },
+      { role: 'user', text: 'go on', toolUses: [] },
+    ],
+  }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  await $.session.start({ cwd: '/work', surface: 'desktop', isInteractive: true })
+  await turn($, 't1', 'low', 'go on')
+  expect(JSON.parse(seen.requests[0] ?? '{}').state).toEqual({ task: 'go on', recent: ['user: refactor the parser'] })
+  expect(seen.efforts).toEqual(['high', 'high'])
+
+  await $.session.start({ cwd: '/secret/repo', surface: 'desktop', isInteractive: true })
+  const done = await turn($, 't2', 'low', 'something private')
+  expect(seen.requests.length).toBe(1)
+  expect(seen.efforts.slice(2)).toEqual(['low', 'low'])
+  expect(done.text).toBe('done')
+})

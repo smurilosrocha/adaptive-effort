@@ -35,6 +35,49 @@ export function clamp(level: Level, min: Level, max: Level): Level {
   return LEVELS[Math.min(Math.max(rank(level), low), high)]!
 }
 
+const RECENT_TEXT_LIMIT = 400
+const RECENT_TOTAL_LIMIT = 2400
+
+/**
+ * The last messages of the conversation as short lines, oldest first, for the
+ * classifier: a bare "go on" means little without what came before it.
+ * The prompt being classified is left out when the transcript already has it.
+ */
+export function recentLines(
+  messages: readonly { role: string; text: string }[],
+  task: string,
+  limit: number,
+): string[] {
+  const rows = messages.filter(message => message.text.trim() !== '')
+  const last = rows.at(-1)
+  if (last !== undefined && last.role === 'user' && last.text.trim() === task.trim()) rows.pop()
+  const lines: string[] = []
+  let budget = RECENT_TOTAL_LIMIT
+  for (const message of rows.slice(-Math.max(0, limit)).reverse()) {
+    const line = `${message.role}: ${message.text.trim().slice(0, RECENT_TEXT_LIMIT)}`
+    budget -= line.length
+    if (budget < 0) break
+    lines.unshift(line)
+  }
+  return lines
+}
+
+/**
+ * Whether the session's folder is one the person excluded: the folder itself
+ * or anything under it, compared without case and with either slash.
+ */
+export function isExcluded(cwd: string, folders: string): boolean {
+  const normal = (path: string) =>
+    path.trim().split(String.fromCharCode(92)).join('/').replace(/[/]+$/, '').toLowerCase()
+  const here = normal(cwd)
+  if (here === '') return false
+  return folders
+    .split(';')
+    .map(normal)
+    .filter(folder => folder !== '')
+    .some(folder => here === folder || here.startsWith(`${folder}/`))
+}
+
 /** The single choice question sent to JEV, limited to the allowed window. */
 export function effortQuestion(min: Level, max: Level) {
   const allowed = LEVELS.filter(level => clamp(level, min, max) === level)
